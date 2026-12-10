@@ -87,6 +87,9 @@ Gobat & Grosenbaugh (2006) "Time-domain numerical simulation of ocean cable stru
   (TASS 코드의 Z+ = 심도 규약과 다르니 주의)
 - 미지수: ε, Ω3 대신 T, M_b(=EIΩ3), 위치 x,z 도 미지수 (재료 이음부 연속성, 해저면 강성)
 - 결과 그림: `gobat2006/results/*.png` (계산 결과 `*.npz` 는 git 제외)
+- 심해 계류(`fig06_07`) 의 EOM 절점 간격 기본값은 5 m (논문 10 m). 10 m 에서는 이완 순간
+  Vectran 구간에 톱니(zig-zag) 모양이 생겨 상단 위치가 표류하고 평균 장력이 6–7 % 낮아진다
+  (`gobat2006/README.md` 5절 6번)
 
 ## Git 브랜치
 
