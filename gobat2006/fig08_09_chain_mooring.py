@@ -1,8 +1,8 @@
 """
 그림 8, 9 재현: 얕은 수심 전-체인(all-chain) 계류 (논문 7.3절, 부록 A.3).
 
-    python fig08_09_chain_mooring.py               # 그림 8 + 그림 9 + 적응 격자 비교 (약 10분)
-    python fig08_09_chain_mooring.py --dense       # + 4배 조밀한 균일 격자(0.125 m) 비교 (추가 10분 이상)
+    python fig08_09_chain_mooring.py               # 그림 8 + 그림 9 + 적응 격자 비교 (약 25분, 대부분 Box)
+    python fig08_09_chain_mooring.py --dense       # + 4배 조밀한 균일 격자(0.125 m) 비교 (추가 약 5분)
     python fig08_09_chain_mooring.py --tend 100    # 앞 100 s 만 (빠른 확인용)
     python fig08_09_chain_mooring.py --replot      # 저장된 결과(results/*.npz) 로 그림만 다시
 
@@ -34,7 +34,6 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from scipy.signal import savgol_filter
 
 import adaptive_mesh as am
 import cable2d as c2
@@ -109,17 +108,29 @@ def run_dynamic(mesh, Y_static, scheme, t_end, label):
                 wall=res.stats["wall_time"], n_nodes=mesh.n_nodes)
 
 
+def second_difference(T):
+    """2계 차분 T[i+1] - 2T[i] + T[i-1]  (길이 = len(T), 양 끝은 0).
+
+    주기 8 s 인 실제 장력 신호는 Δt = 0.1 s 에서 2계 차분이 거의 0 이다
+    (진폭 600 N 의 기본파 → 600·(2π·0.1/8)² ≈ 0.4 N). 반면 매 스텝 튀는 수치 잡음은
+    그대로 남으므로, 신호를 거르지 않고 잡음만 보는 간단한 고역 통과 필터가 된다."""
+    d2 = np.zeros_like(T)
+    d2[1:-1] = T[2:] - 2.0 * T[1:-1] + T[:-2]
+    return d2
+
+
 def hf_noise(r):
-    """상단 장력의 고주파 잡음: Savitzky-Golay(2.1 s 창, 3차) 로 매끈하게 한 신호와의 차.
-    골(trough, 중앙값 아래) 구간의 RMS 와 최대값을 돌려준다."""
+    """상단 장력의 고주파(수치) 잡음 척도.
+    초기 과도구간 이후, 장력의 골(trough: 하위 30 %, 체인이 바닥에 닿는 시점) 에서
+    2계 차분의 RMS 와 최대 절대값을 돌려준다."""
     t, T = r["t"], r["T_top"]
     if len(t) < 50:
         return np.nan, np.nan
-    smooth = savgol_filter(T, 21, 3)
+    d2 = second_difference(T)
     m = t >= min(T_STAT, 0.5 * t[-1])
-    res, Tm = (T - smooth)[m], T[m]
-    trough = Tm < np.median(Tm)
-    return float(np.sqrt(np.mean(res[trough] ** 2))), float(np.abs(res[trough]).max())
+    m[[0, -1]] = False
+    trough = m & (T < np.percentile(T[m], 30))
+    return float(np.sqrt(np.mean(d2[trough] ** 2))), float(np.abs(d2[trough]).max())
 
 
 # ----------------------------------------------------------------------
@@ -191,10 +202,11 @@ def plot_mesh_comparison(R, s_td):
     for k in keys:                                        # (b) 고주파 잡음
         r = R[k]
         m = r["t"] >= t0
-        axs[1].plot(r["t"][m], (r["T_top"] - savgol_filter(r["T_top"], 21, 3))[m],
+        axs[1].plot(r["t"][m], second_difference(r["T_top"])[m],
                     label=labels[k], **styles[k])
     axs[1].set_xlabel("Time (s)")
-    axs[1].set_ylabel("High-frequency part (N)")
+    axs[1].set_ylabel("T(i+1) - 2T(i) + T(i-1)  (N)")
+    axs[1].set_title("numerical noise (2nd difference of the top tension)", fontsize=10)
     axs[1].legend(fontsize=8)
     for k in keys:                                        # (c) 시간평균 장력 분포
         r = R[k]
@@ -232,7 +244,7 @@ def summary(R, Y_static, s_td):
         fail = f"{r['failed_at']:.1f} s 에서 실패" if r["failed_at"] >= 0 else "완주"
         print(f"  {name:16s}: 1~99% 장력 {np.percentile(T[m], 1):7.0f} ~ {np.percentile(T[m], 99):7.0f} N,"
               f" 최대장력 {T[early].max():6.0f}(초반 40 s) → {T[late].max():6.0f}(마지막 40 s) N,"
-              f" 골 잡음 RMS {rms:6.1f} N, 상단 z 이동 {r['z_top'][-1] - Z_TOP:+.2f} m,"
+              f" 골 잡음 RMS {rms:7.1f} N, 상단 z 이동 {r['z_top'][-1] - Z_TOP:+.2f} m,"
               f" Δt 축소 {r['reductions']} 회, {r['wall']:.0f} s, {fail}")
     if "l05_adapt" in R:
         Tu = np.interp(s_td, R["l05"]["s"], R["l05"]["T_mean"])
