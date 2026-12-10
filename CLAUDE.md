@@ -74,6 +74,21 @@ python run_tass_simulation.py
 3. **정상 선회** (200초): 선회반경 800m
 4. **S-Turn** (300초): 선회반경 600m, 위상 지속시간 60초
 
+## gobat2006/ — Gobat & Grosenbaugh (2006) 재현 코드 (별도 폴더)
+
+Gobat & Grosenbaugh (2006) "Time-domain numerical simulation of ocean cable structures"
+(Ocean Eng. 33:1373–1400, WHOI Cable) 의 표 1, 그림 1~9 재현. 위 TASS 코드와 독립적이다.
+
+- 실행: `cd gobat2006 && python run_all.py` (빠른 확인: `--quick`), 자세한 내용은 `gobat2006/README.md`
+- 핵심 모듈: `generalized_alpha.py`(식 25–32), `cable2d.py`(식 1–10, 33–36),
+  `cable3d.py`(3D 예인, 굽힘 무시), `solver.py`(box 이산화 + 일반화-α + 뉴턴/적응 이완 + 적응 Δt),
+  `adaptive_mesh.py`(식 15–24), `materials.py`(부록 A), `waves.py`
+- 좌표: 2D 는 x 수평, z 연직 **위쪽 +** (해저면/앵커 z=0). 3D 는 z 위쪽 +, 해면 z=0.
+  (TASS 코드의 Z+ = 심도 규약과 다르니 주의)
+- 미지수: ε, Ω3 대신 T, M_b(=EIΩ3), 위치 x,z 도 미지수 (재료 이음부 연속성, 해저면 강성)
+- 결과 그림: `gobat2006/results/*.png` (계산 결과 `*.npz` 는 git 제외)
+
 ## Git 브랜치
 
 - 개발 브랜치: `claude/tass-motion-analysis-oKYL8`
+- Gobat (2006) 재현 작업 브랜치: `claude/beautiful-mccarthy-ekpftl`
